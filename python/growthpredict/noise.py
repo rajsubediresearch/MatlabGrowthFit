@@ -135,11 +135,31 @@ def _negbin(rng, mean1, var1, M):
     if np.any(rows_po):
         out[rows_po, :] = _poisson(rng, np.broadcast_to(mean1[rows_po][:, None], (int(rows_po.sum()), M)))
 
-    rows_nb = finite & over & np.isfinite(r1) & (r1 > 0) & (p1 > 0) & (p1 < 1)
+    valid_nb = finite & over & np.isfinite(r1) & (r1 > 0) & (p1 > 0) & (p1 < 1)
+
+    # NumPy's negative_binomial refuses (ValueError) when its internal gamma
+    # rate could exceed the Poisson limit, roughly (1-p)/p * (r + 10*sqrt(r))
+    # > 9.2e18 (very large means, or tiny p from a huge variance). Those rows
+    # are drawn below from the same gamma-Poisson mixture by hand.
+    with np.errstate(all="ignore"):
+        lam_bound = (1 - p1) / p1 * (r1 + 10 * np.sqrt(r1))
+    safe = np.isfinite(lam_bound) & (lam_bound < 1e18)
+    rows_nb = valid_nb & safe
+    rows_big = valid_nb & ~safe
+
     if np.any(rows_nb):
         out[rows_nb, :] = rng.negative_binomial(
             r1[rows_nb][:, None], p1[rows_nb][:, None], size=(int(rows_nb.sum()), M)
         )
+    if np.any(rows_big):
+        k = int(rows_big.sum())
+        with np.errstate(all="ignore"):
+            lam = rng.standard_gamma(r1[rows_big][:, None], size=(k, M)) * (
+                (1 - p1[rows_big]) / p1[rows_big]
+            )[:, None]
+        # Poisson where NumPy allows it; beyond that the Poisson spread is
+        # negligible next to the mean (sd/mean < 1e-9), so use the rate itself.
+        out[rows_big, :] = np.where(lam < 1e18, _poisson(rng, np.where(lam < 1e18, lam, 0.0)), np.floor(lam))
     return out
 
 
