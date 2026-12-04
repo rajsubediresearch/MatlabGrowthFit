@@ -3,7 +3,6 @@
 > **About this fork.** This is Raj Subedi's fork of [gchowell/GrowthPredict-Toolbox](https://github.com/gchowell/GrowthPredict-Toolbox). It follows the original repository and adds:
 >
 > - **Python fixes** (Dec 2026): `_negbin` in `python/growthpredict/noise.py` no longer crashes with NumPy's "n too large or p too small" error on extreme bootstrap draws, and `test_optimizer_settings` no longer depends on the platform. All 177 Python tests pass on macOS (Apple Silicon; Python 3.13 and 3.15) and Linux (Python 3.13).
-> - **Worked examples** in [`growthpredict-examples-codes-datasets-instructions/`](growthpredict-examples-codes-datasets-instructions/): sample datasets, options files and step-by-step instructions (Word).
 >
 > Everything below is the original README.
 
