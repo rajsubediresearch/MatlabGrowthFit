@@ -1,11 +1,5 @@
 # GrowthPredict
 
-> **About this fork.** This is Raj Subedi's fork of [gchowell/GrowthPredict-Toolbox](https://github.com/gchowell/GrowthPredict-Toolbox). It follows the original repository and adds:
->
-> - **Python fixes** (Dec 2026): `_negbin` in `python/growthpredict/noise.py` no longer crashes with NumPy's "n too large or p too small" error on extreme bootstrap draws, and `test_optimizer_settings` no longer depends on the platform. All 177 Python tests pass on macOS (Apple Silicon; Python 3.13 and 3.15) and Linux (Python 3.13).
->
-> Everything below is the original README.
-
 GrowthPredict is a MATLAB toolbox for fitting phenomenological growth models to incidence data and forecasting how many new events will occur in each of the next few observation intervals. Fit one of seven models to a single calibration window, or repeat the analysis across overlapping windows to evaluate forecasts against held-out observations. The toolbox uses a parametric bootstrap to quantify uncertainty in model parameters and predictions.
 
 [Quick start](#quick-start) · [Models](#growth-models) · [Fitting and uncertainty](#fitting-and-uncertainty) · [Outputs and diagnostics](#outputs-and-diagnostics) · [Python version](#python-version) · [Tutorial paper](https://doi.org/10.1038/s41598-024-51852-8) · [Video tutorials](https://www.youtube.com/watch?v=op93_wUeXXA&list=PLiMOXVNNZfvYLdwNKrIdBmH5NTvGk6IG2)
@@ -265,7 +259,7 @@ Pair the values returned by `get_Rt` with `ts(2:end)`. The `Rt-*.csv` export has
 
 ## Python version
 
-The `python` folder holds a Python port of the toolbox. Functions keep their MATLAB names and argument order, and results are written to `output/` under the same file names, so the sections above describe it as well. It needs Python with NumPy, SciPy and Matplotlib (tested with Python 3.13); MATLAB is not required. Install it from the repository root, then run the quick start:
+The `python` folder holds a Python port of the toolbox. Functions keep their MATLAB names and argument order, and results are written to `output/` under the same file names, so the sections above describe it as well. It needs Python with NumPy, SciPy and Matplotlib (tested with Python 3.13 and 3.15); MATLAB is not required. Install it from the repository root, then run the quick start:
 
 ```bash
 pip install -e python
