@@ -1,4 +1,4 @@
-function [AICcs, fit_model1]=Run_Fit_GrowthModels(tstart1_pass,tend1_pass,windowsize1_pass,options_pass)
+function [AICcs, fit_model1]=Run_Fit_GrowthModels(tstart1_pass,tend1_pass,windowsize1_pass,options_pass,fitopts_pass)
 
 % <============================================================================>
 % < Author: Gerardo Chowell  ==================================================>
@@ -69,6 +69,18 @@ numstartpoints=numstartpoints_INP; % Number of initial guesses for optimization 
 numstartpoints_boot=1; % Box-wide start points for each bootstrap refit (a jittered copy of the best fit and the best fit itself are always added)
 
 fitopts=struct('logscale',true,'useParallel',false); % optimizer settings, see fit_model.m
+
+% Optional last input: a struct whose fields are added to (or replace) the optimizer
+% settings above, e.g. struct('rBounds',[1e-3 50]) to set the interval of r (see fit_model.m).
+if exist('fitopts_pass','var')==1 && ~isempty(fitopts_pass)
+    if ~isstruct(fitopts_pass)
+        error('GrowthPredict:fitopts','fitopts_pass must be a struct, e.g. struct(''rBounds'',[1e-3 50]).');
+    end
+    fitoptsNames=fieldnames(fitopts_pass);
+    for kopt=1:numel(fitoptsNames)
+        fitopts.(fitoptsNames{kopt})=fitopts_pass.(fitoptsNames{kopt});
+    end
+end
 
 M=M_INP; % number of bootstrap realizations to characterize parameter uncertainty
 
@@ -602,15 +614,15 @@ for i=tstart1:1:tend1  %rolling window analysis
 
     SCIs=[SCIs;SCI];
 
-    cad1=strcat('r=',num2str(param_r(end,1),2),' (95% CI:',num2str(param_r(end,2),2),',',num2str(param_r(end,3),2),')')
-    cad2=strcat('p=',num2str(param_p(end,1),2),' (95% CI:',num2str(param_p(end,2),2),',',num2str(param_p(end,3),2),')')
+    cad1=strcat('r=',num2str(param_r(end,1),2),' (95% CI:',num2str(param_r(end,2),2),',',num2str(param_r(end,3),2),')');
+    cad2=strcat('p=',num2str(param_p(end,1),2),' (95% CI:',num2str(param_p(end,2),2),',',num2str(param_p(end,3),2),')');
 
-    cad3=strcat('a=',num2str(param_a(end,1),2),' (95% CI:',num2str(param_a(end,2),2),',',num2str(param_a(end,3),2),')')
-    cad4=strcat('K=',num2str(param_K(end,1),2),' (95% CI:',num2str(param_K(end,2),2),',',num2str(param_K(end,3),2),')')
+    cad3=strcat('a=',num2str(param_a(end,1),2),' (95% CI:',num2str(param_a(end,2),2),',',num2str(param_a(end,3),2),')');
+    cad4=strcat('K=',num2str(param_K(end,1),2),' (95% CI:',num2str(param_K(end,2),2),',',num2str(param_K(end,3),2),')');
 
-    cad5=strcat('alpha=',num2str(param_alpha(end,1),2),' (95% CI:',num2str(param_alpha(end,2),2),',',num2str(param_alpha(end,3),2),')')
+    cad5=strcat('alpha=',num2str(param_alpha(end,1),2),' (95% CI:',num2str(param_alpha(end,2),2),',',num2str(param_alpha(end,3),2),')');
 
-    cad6=strcat('d=',num2str(param_d(end,1),2),' (95% CI:',num2str(param_d(end,2),2),',',num2str(param_d(end,3),2),')')
+    cad6=strcat('d=',num2str(param_d(end,1),2),' (95% CI:',num2str(param_d(end,2),2),',',num2str(param_d(end,3),2),')');
 
 
     % Plot results
@@ -636,16 +648,15 @@ for i=tstart1:1:tend1  %rolling window analysis
         hold on
 
         line2=[param_r(1,2) 10;param_r(1,3) 10];
-        line1=plot(line2(:,1),line2(:,2),'r--')
+        line1=plot(line2(:,1),line2(:,2),'r--');
         set(line1,'LineWidth',2)
         addEstimateLine(param_r(1,1)); % fitted estimate (black dashed line)
 
         xlabel('r')
         ylabel('Frequency')
 
-        title(cad1)
-
         set(gca,'FontSize', GetAdjustedFontSize);
+        setParameterTitle('r',param_r(1,1:3)); % two lines, sized to the panel
         set(gcf,'color','white')
 
         subplot(2,4,2)
@@ -653,16 +664,15 @@ for i=tstart1:1:tend1  %rolling window analysis
         hold on
 
         line2=[param_p(1,2) 10;param_p(1,3) 10];
-        line1=plot(line2(:,1),line2(:,2),'r--')
+        line1=plot(line2(:,1),line2(:,2),'r--');
         set(line1,'LineWidth',2)
         addEstimateLine(param_p(1,1)); % fitted estimate (black dashed line)
 
         xlabel('p')
         ylabel('Frequency')
 
-        title(cad2)
-
         set(gca,'FontSize',GetAdjustedFontSize)
+        setParameterTitle('p',param_p(1,1:3)); % two lines, sized to the panel
         set(gcf,'color','white')
 
         subplot(2,4,3)
@@ -671,15 +681,15 @@ for i=tstart1:1:tend1  %rolling window analysis
         hold on
 
         line2=[param_a(1,2) 10;param_a(1,3) 10];
-        line1=plot(line2(:,1),line2(:,2),'r--')
+        line1=plot(line2(:,1),line2(:,2),'r--');
         set(line1,'LineWidth',2)
         addEstimateLine(param_a(1,1)); % fitted estimate (black dashed line)
 
         xlabel('a')
         ylabel('Frequency')
-        title(cad3)
 
         set(gca,'FontSize',GetAdjustedFontSize)
+        setParameterTitle('a',param_a(1,1:3)); % two lines, sized to the panel
         set(gcf,'color','white')
 
         subplot(2,4,4)
@@ -687,16 +697,15 @@ for i=tstart1:1:tend1  %rolling window analysis
         hold on
 
         line2=[param_K(1,2) 10;param_K(1,3) 10];
-        line1=plot(line2(:,1),line2(:,2),'r--')
+        line1=plot(line2(:,1),line2(:,2),'r--');
         set(line1,'LineWidth',2)
         addEstimateLine(param_K(1,1)); % fitted estimate (black dashed line)
 
         xlabel('K')
         ylabel('Frequency')
 
-        title(cad4)
-
         set(gca,'FontSize',GetAdjustedFontSize)
+        setParameterTitle('K',param_K(1,1:3)); % two lines, sized to the panel
         set(gcf,'color','white')
 
 
@@ -711,34 +720,34 @@ for i=tstart1:1:tend1  %rolling window analysis
 
         % plot 95% PI
 
-        line1=plot(timevect2,median1,'r-')
+        line1=plot(timevect2,median1,'r-');
         set(line1,'LineWidth',2)
 
         hold on
-        line1=plot(timevect2,LB1,'r--')
+        line1=plot(timevect2,LB1,'r--');
         set(line1,'LineWidth',2)
 
-        line1=plot(timevect2,UB1,'r--')
+        line1=plot(timevect2,UB1,'r--');
         set(line1,'LineWidth',2)
 
         % plot model fit
 
         color1=gray(8);
-        line1=plot(timevect1,fit_model1,'color',color1(6,:))
+        line1=plot(timevect1,fit_model1,'color',color1(6,:));
         set(line1,'LineWidth',1)
 
-        line1=plot(timevect2,median1,'r-')
+        line1=plot(timevect2,median1,'r-');
         set(line1,'LineWidth',2)
 
         % plot the data
 
-        line1=plot(timevect_all,data_all,'bo')
+        line1=plot(timevect_all,data_all,'bo');
         set(line1,'LineWidth',2)
 
         line2=[timevect1(end) 0;timevect1(end) max(quantile(forecast_model12',0.975))*1.5];
 
         if forecastingperiod>0
-            line1=plot(line2(:,1),line2(:,2),'k--')
+            line1=plot(line2(:,1),line2(:,2),'k--');
             set(line1,'LineWidth',2)
         end
 

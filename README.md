@@ -2,7 +2,7 @@
 
 GrowthPredict is a MATLAB toolbox for fitting phenomenological growth models to incidence data and forecasting how many new events will occur in each of the next few observation intervals. Fit one of seven models to a single calibration window, or repeat the analysis across overlapping windows to evaluate forecasts against held-out observations. The toolbox uses a parametric bootstrap to quantify uncertainty in model parameters and predictions.
 
-[Quick start](#quick-start) · [Models](#growth-models) · [Fitting and uncertainty](#fitting-and-uncertainty) · [Outputs and diagnostics](#outputs-and-diagnostics) · [Tutorial paper](https://doi.org/10.1038/s41598-024-51852-8) · [Video tutorials](https://www.youtube.com/watch?v=op93_wUeXXA&list=PLiMOXVNNZfvYLdwNKrIdBmH5NTvGk6IG2)
+[Quick start](#quick-start) · [Models](#growth-models) · [Fitting and uncertainty](#fitting-and-uncertainty) · [Outputs and diagnostics](#outputs-and-diagnostics) · [Python version](#python-version) · [Tutorial paper](https://doi.org/10.1038/s41598-024-51852-8) · [Video tutorials](https://www.youtube.com/watch?v=op93_wUeXXA&list=PLiMOXVNNZfvYLdwNKrIdBmH5NTvGk6IG2)
 
 ## Installation
 
@@ -28,7 +28,7 @@ cd(fullfile(pwd, 'forecasting_growthmodels code'))
 
 ## Quick start
 
-Forecast four observations from the first 20 observations of the bundled U.S. mpox series. The forecast runner fits the model itself, so this example can be run immediately after installation.
+Use the first 20 weeks of the bundled U.S. mpox case series to forecast weekly case counts for the next four weeks. The forecast runner fits the model itself, so this example can be run immediately after installation.
 
 ```matlab
 rng(1, 'twister');
@@ -130,7 +130,7 @@ The model evolves a cumulative state $C(t)$. The solver returns interval inciden
 | 4 | `'RICH'` | Richards | $rC[1-(C/K)^a]$ |
 | 5 | `'GOM'` | Gompertz with time-dependent growth rate | $rC\exp(-at)$ |
 
-Here $r$ sets the growth scale, $p$ is the growth exponent, $K$ is the saturation level in the logistic and Richards families, and $a$ controls shape or, for Gompertz, the decay of the growth rate. Parameter exports use a common set of columns. Interpret only parameters estimated for the selected model and error distribution.
+Here $r$ sets the growth scale, $p$ is the growth exponent, $K$ is the saturation level in the logistic and Richards families, and $a$ controls shape or, for Gompertz, the decay of the growth rate. In the Gompertz model $t$ is the time since the first observation of the window, so $r$ is the growth rate at the start of the window; earlier versions used the time labels as they are, which made $r$ depend on where the window starts and limited the fit for later windows. Parameter exports use a common set of columns. Interpret only parameters estimated for the selected model and error distribution.
 
 ## Fitting and uncertainty
 
@@ -148,7 +148,7 @@ For likelihood fits, the options functions set `dist1` automatically. For least 
 
 ### Optimization and bootstrap
 
-The optimizer searches the free parameters in scaled coordinates, using a log scale for positive free $r$, $K$ and $\alpha$ by default. For the observed data, `numstartpoints` sets the number of starts distributed across the parameter bounds. The solver adds the initial guess and up to three perturbations of it. If a data-derived bound limits $r$, the solver can retry with wider bounds and retain an improved fit. [Optimizer](forecasting_growthmodels%20code/fit_model.m)
+The optimizer searches the free parameters in scaled coordinates, using a log scale for positive free $r$, $K$ and $\alpha$ by default. For the observed data, `numstartpoints` sets the number of starts distributed across the parameter bounds. The solver adds the initial guess and up to three perturbations of it. The bounds of $r$ depend on the model. When $p$ is estimated (generalized growth, generalized logistic and generalized Richards), $r$ has units of cases$^{1-p}$ per unit time and is searched between $10^{-4}$ and 10 times the largest observation in the window. When $p$ is fixed at 1, $r$ is searched within a factor of 20 of the early slope of log incidence, and if that bound limits the fit the solver retries with wider bounds and retains an improved fit. To set the interval yourself, pass a struct as the last argument of either runner, for example `Run_Fit_GrowthModels(1, 1, 20, [], struct('rBounds', [1e-3 50]))`. [Optimizer](forecasting_growthmodels%20code/fit_model.m)
 
 For each window, the runner generates `B` simulated calibration datasets and refits each one using the observed-data estimate and its final bounds. Each refit starts from that estimate, a perturbed copy and one start distributed across the bounds. The 2.5th and 97.5th percentiles of the refitted parameters give the parameter intervals. For prediction, each refitted trajectory supplies 20 additional draws of observation noise. The first value is held fixed when generating each noisy trajectory.
 
@@ -190,6 +190,24 @@ Forecast scores at horizon `h` summarize **all of the first `h` held-out observa
 
 *Forecast performance of the quick-start forecast against horizon: MAE, MSE, coverage of the 95% prediction interval and WIS. The value at horizon $h$ summarizes the first $h$ held-out observations.*
 
+### Scores at each horizon and the baseline
+
+A score over the first `h` steps averages an error one step ahead with an error `h` steps ahead, and a score by itself does not say whether the model is worth using. The forecast runner therefore also writes two files that separate the steps and compare the model with a forecast that needs no model.
+
+The **flat baseline** repeats the last observation of the calibration window at every horizon. Its interval at horizon `h` comes from the errors the same rule made `h` steps ahead earlier in the window, taken with both signs so that the median stays at the point forecast. It is scored with the same functions, on the same held-out observations. To average the last seven observations instead (daily data with a weekly reporting cycle), pass `struct('baselineWindow', 7)` as the last argument of the runner. [Baseline](forecasting_growthmodels%20code/baselineForecast.m) · [Scores by horizon](forecasting_growthmodels%20code/forecastScoresByHorizon.m) · [Summary over windows](forecasting_growthmodels%20code/forecastSummaryByHorizon.m)
+
+```matlab
+rng(1, 'twister');
+[~, ~, scoresByHorizon, summaryByHorizon] = Run_Forecasting_GrowthModels(1, 6, 20, 4);
+```
+
+| File in `output/` | Rows | What to read |
+| --- | --- | --- |
+| `performance-forecasting-byHorizon-*.csv` | One per window, model and horizon. Model `0` is the baseline and `1` the growth model. | MAE, MSE, coverage and WIS over steps 1 to `h`, the WIS of the baseline over the same steps and their ratio, then the absolute error, coverage (0 or 100) and WIS **at step `h` alone**. |
+| `performance-forecasting-summary-*.csv` | One per model and horizon. | The means over the windows, the number of windows, and the comparison with the baseline: the ratio of mean WIS, the geometric mean of the per-window ratios, the share of windows in which the model has the lower WIS, and the same ratios for MAE. Each is given over steps 1 to `h` and at step `h` alone. |
+
+A relative WIS below 1 means the model scored better than the baseline. The ratio of means weighs windows with large counts more, because the scores grow with the counts; the geometric mean and the share of windows weigh every window the same. Coverage at a single step is the share of windows whose interval held the observation, so it needs many windows to mean anything: with six windows it moves in steps of 17 points. Rolling windows overlap and their scores are not independent, so a difference seen on a handful of windows is weak evidence. With a short calibration window the baseline can have fewer than five past errors; it then has no interval, its WIS and coverage are `NaN`, and only MAE is compared.
+
 ## Outputs and diagnostics
 
 The runners write results to `output/`. In rolling summaries, `time` is the one-based window-start row. In trajectory files it is the input time label. The second MATLAB output of either runner contains the bootstrap model trajectories for the **last** window processed. The per-window MAT files retain the other windows.
@@ -203,6 +221,7 @@ The runners write results to `output/`. In rolling summaries, `time` is the one-
 | `Fit-*.csv`, `Forecast-*.csv` | Observations, predictive median and 95% prediction limits from the plotting functions. A forecast file contains calibration rows followed by forecast rows. For projections beyond the data, future time labels and observations can both be `NaN`. Use the MAT file's `timevect2` for forecast times. |
 | `quantile-fit-*.csv`, `quantile-forecast-*.csv` | 23 predictive quantiles from 0.010 to 0.990. Rows match the trajectory file in order. Use that file or `timevect2` for time labels. |
 | `performance-calibration-*.csv`, `performance-forecasting-*.csv` | Calibration length or forecast horizon, MAE, MSE, 95% prediction interval coverage and WIS. The performance MAT files also store RMSE and mean interval score. |
+| `performance-forecasting-byHorizon-*.csv`, `performance-forecasting-summary-*.csv` | Forecast scores of the model and of the flat baseline at every horizon, per window and averaged over the windows. See [Scores at each horizon and the baseline](#scores-at-each-horizon-and-the-baseline). |
 | `Forecast-growthModel-*.mat` | One workspace per window, including `P_model1d` (observed-data estimate), `Phatss_model1` (bootstrap parameter draws), `fitDiagnostics_model1d` (optimizer details) and `forecast_model12` (predictive draws). Fit-only filenames have `forecastingperiod-0`. |
 
 When reading a parameter interval, first check whether the best fit reached a bound and how often refits reached that same bound. A displayed interval endpoint can reflect an optimizer limit. The runners warn when more than 5% of refits hit either individual bound, when the observed-data estimate lies outside its bootstrap interval, or when `startAgreement` is below 0.5. This last statistic compares the converged local solutions returned by `MultiStart` with the best objective. Fixed parameters have `NaN` bound-hit fractions. [Bound-hit calculation](forecasting_growthmodels%20code/boundHitFractions.m)
@@ -211,15 +230,15 @@ The console reports requested, accepted and unresolved bootstrap fits. Acceptanc
 
 ## Reproduction numbers and doubling times
 
-The growth-model plots also export `doublingtimes-*.csv` from the fitted calibration trajectories. Each row describes a successive doubling of cumulative incidence, with its mean elapsed time, percentile limits and the fraction of bootstrap trajectories reaching that doubling.
+The growth-model plots also export `doublingtimes-*.csv` from the fitted calibration trajectories. Each row describes a successive doubling of cumulative incidence, with its mean elapsed time, percentile limits and the fraction of bootstrap trajectories reaching that doubling. The count that doubles is that of the series: the cases reported before the window are added to the fitted trajectory, so a window in which incidence is falling shows few doublings or none (a row of `NaN` with fraction 0). Earlier versions restarted the count at the first observation of each window, which gave short doubling times for any window not starting at the first row; rerun those. The first doublings of a series are short for the same reason when it begins after the outbreak did.
 
-To estimate the effective reproduction number $R_t$, first run the matching fit or forecast. The final argument to each plotting function is an options function, such as `@options_Rt`. It takes no inputs and returns `[type_GId1, mean_GI1, var_GI1]`. To use different settings, copy the options function and pass its handle. [Generation-interval options](forecasting_growthmodels%20code/options_Rt.m)
+To estimate the effective reproduction number $R_t$, first run the matching fit or forecast. The final argument to each plotting function is an options function, such as `@options_Rt`. It takes no inputs and returns `[type_GId1, mean_GI1, var_GI1]`. To use different settings, copy the options function and pass its handle. The default matches the default data file: the serial interval of mpox estimated from U.S. case pairs by symptom onset, a gamma distribution with mean 8.5 days and SD 5.0 days, written in weeks ([Madewell et al., 2023](https://doi.org/10.3201/eid2904.221622)). Earlier versions used mean 5 days and SD 8 days, the serial interval commonly assumed for cholera, which is now in `options_Rt_cholera.m`; with it the mpox estimates lie closer to 1. [Generation-interval options](forecasting_growthmodels%20code/options_Rt.m)
 
 | `type_GId1` | Generation interval | Settings used |
 | ---: | --- | --- |
 | 1 | Gamma | Mean in observation-time units and variance in squared units |
 | 2 | Exponential | Mean in observation-time units |
-| 3 | Fixed | A positive lag in multiples of 0.01 observation-time units |
+| 3 | Fixed | A lag of at least 0.01 observation-time units, rounded to the nearest 0.01 |
 
 ```matlab
 plotFit_ReproductionNumber(1, 1, 20, @options_fit, @options_Rt);
@@ -230,11 +249,31 @@ plotForecast_ReproductionNumber(1, 1, 20, 4, @options_forecast, @options_Rt);
   <img src="docs/images/Rt.png" alt="Fitted incidence above the effective reproduction number with its 95% interval" width="75%">
 </p>
 
-*Output of `plotFit_ReproductionNumber` for the fit-only example. **Top:** observations and fitted trajectories. **Bottom:** median $R_t$ (solid red) with its 95% interval (red dashed), the threshold $R_t = 1$ and the end of the calibration window (black dashed lines).*
+*Output of `plotFit_ReproductionNumber` for the fit-only example. **Top:** observations and fitted trajectories. **Bottom:** median $R_t$ (solid red) with its 95% interval (red dashed), the threshold $R_t = 1$ and the end of the calibration window (black dashed lines). The curve starts where the incidence history covers 95% of the generation-interval distribution.*
 
-The renewal calculation interpolates incidence on a 0.01-unit grid and uses the incidence history within the window. The gamma and exponential routines evaluate their distribution on the supplied time axis, so use a window starting at time zero to interpret the grid as elapsed lag. For a fixed lag $g$, the estimate is $I(t)/I(t-g)$ wherever the lagged incidence is available and positive. Earlier versions of `get_Rt.m` placed the fixed lag one grid step late. [Renewal calculation](forecasting_growthmodels%20code/get_Rt.m)
+The renewal calculation interpolates incidence on a 0.01-unit grid and uses the incidence history within the window. The generation interval is measured as elapsed time from the start of the window, so the estimate does not depend on the time label of the first observation. For a fixed lag $g$, the estimate is $I(t)/I(t-g)$ wherever the lagged incidence is available and positive. Because incidence before the window is not used, estimates near the start of a window are too high. The third output of `get_Rt` gives the fraction of the generation-interval distribution that the available history covers, and the plots and the `Rt-*.csv` export leave out the estimates for which it is below 95% (the first two weeks of a window with the default settings). With a heavy-tailed generation interval and falling incidence, estimates just above that threshold can still be 10% to 20% too high; the coverage is exported so that a stricter cut can be applied. [Renewal calculation](forecasting_growthmodels%20code/get_Rt.m) · [Row selection](forecasting_growthmodels%20code/selectRtRows.m)
 
-For exact timing, pair the values returned by `get_Rt` with `ts(2:end)`. In the `Rt-*.csv` export, the time labels before the final row are 0.01 units earlier than the corresponding estimates.
+Earlier versions of `get_Rt.m` evaluated the gamma and exponential distributions at the time labels themselves, which gave values far too large for any window not starting at time zero, and placed the fixed lag one grid step late. Rerun $R_t$ results from rolling windows, or from series whose time index does not start at zero, that were produced with those versions.
+
+Pair the values returned by `get_Rt` with `ts(2:end)`. The `Rt-*.csv` export has one row per unit of time after the start of the window, labelled with the time each estimate refers to, and ends with the last time of the window. Rows below the 95% coverage threshold are omitted, and the last column gives the coverage of each remaining row. If no time in the window reaches the threshold, the file holds the last time alone and a warning is issued.
+
+## Python version
+
+The `python` folder holds a Python port of the toolbox. Functions keep their MATLAB names and argument order, and results are written to `output/` under the same file names, so the sections above describe it as well. It needs Python with NumPy, SciPy and Matplotlib (tested with Python 3.13); MATLAB is not required. Install it from the repository root, then run the quick start:
+
+```bash
+pip install -e python
+```
+
+```python
+import growthpredict as gp
+
+gp.rng(1)
+gp.Run_Forecasting_GrowthModels(1, 1, 20, 4)
+gp.plotForecast_GrowthModels(1, 1, 20, 4)
+```
+
+The port uses SciPy's optimizer and ODE solver in place of `fmincon` and `ode15s`, and NumPy's random-number generators. On the bundled mpox series its fitted parameters meet the reference values of the MATLAB regression tests within the same tolerances. Bootstrap limits agree within Monte Carlo error; a seeded Python run repeats itself, but does not reproduce the MATLAB run with the same seed. The Python README gives the MATLAB-to-Python equivalents, the differences and the comparison with MATLAB. The scripts in the `legacy` folder are not ported. [Python README](python/README.md) · [Python tests](python/tests)
 
 ## Reproducibility and support
 
@@ -244,11 +283,20 @@ To regenerate all six README figures from a fresh checkout, run the following co
 make_readme_figures
 ```
 
-After the full run, `make_readme_figures(false)` redraws the figures from the saved MAT files. It needs the 20-observation fit starting at row 1, the single-window four-step forecast starting at row 1, and the six-window four-step forecast starting at rows 1–6. The historical MAT files bundled in `output/` use other settings.
+After the full run, `make_readme_figures(false)` redraws the figures from the saved MAT files. It needs the 20-observation fit starting at row 1, the single-window four-step forecast starting at row 1, and the six-window four-step forecast starting at rows 1–6. The repository ships without an `output/` folder, so run the full command once before using this option.
 
-Record the repository revision (`git rev-parse HEAD`), MATLAB and toolbox versions (`ver`), input data, options functions, window arguments and random seed. Output filenames omit the seed, `B` and some optimizer settings, so archive results before rerunning with those settings changed. The repository also includes historical outputs.
+Record the repository revision (`git rev-parse HEAD`), MATLAB and toolbox versions (`ver`), input data, options functions, window arguments and random seed. Output filenames omit the seed, `B` and some optimizer settings, so archive results before rerunning with those settings changed. The runners create `output/` on first use. Results bundled with earlier versions were removed and remain in the Git history.
 
 If plotting cannot find a MAT file, check that the runner and plotter use the same working folder, options, window range and horizon. To report an issue, include the commands, relevant options, error or warning text and a small shareable example. For a code contribution, describe the expected behavior and include a regression test. [GitHub Issues](https://github.com/gchowell/GrowthPredict-Toolbox/issues)
+
+Scripts from earlier analyses that the runners and tests do not use are in the code folder's `legacy` folder. [Legacy scripts](forecasting_growthmodels%20code/legacy/README.md)
+
+The regression tests are in the `tests` folder of the code folder. Run them from the code folder; they need the toolboxes listed under Installation and take a few seconds. The changes in each version, and which earlier results to rerun, are listed in the changelog. The validation notes compare the toolbox with independent Python re-implementations of the fit, the renewal calculation and the doubling times. [Changelog](CHANGELOG.md) · [Validation notes](docs/validation/README.md)
+
+```matlab
+results = runtests('tests');
+table(results)
+```
 
 ## Citation and license
 

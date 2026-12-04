@@ -2,7 +2,7 @@
 % < Author: Gerardo Chowell  ==================================================>
 % <============================================================================>
 
-function [cadfilename1,caddisease,datatype, dist1, numstartpoints,B,flag1,model_name1,fixI0,getperformance,forecastingperiod,windowsize1,tstart1,tend1]=options_forecast
+function [cadfilename1,caddisease,datatype, dist1, numstartpoints,B,flag1,model_name1,fixI0,getperformance,forecastingperiod,windowsize1,tstart1,tend1]=options_forecast_mpox
 
 % <============================================================================>
 % <=================== Declare global variables =======================================>

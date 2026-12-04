@@ -170,6 +170,26 @@ else
     windowsize1=windowsize1_INP;
 end
 
+% <==================================================================================>
+% <============ Last window start: the same adjustment as in the runners ============>
+% <==================================================================================>
+% The runners move the last window start back when the series is too short for it and
+% name the files they save with the adjusted value (see adjustLastWindowStart.m).
+
+[tend1,tend1Adjusted]=adjustLastWindowStart(tend1,windowsize1,length(data(:,1)));
+
+if tend1Adjusted
+    fprintf('adjusting tend1 to %d: the last window of %d observations that fits in the series starts at that row\n',tend1,windowsize1);
+end
+
+if tstart1>tend1
+    disp('incompatible tstart and tend values')
+    param_doubling=[];
+    seq_doublingtimes=[];
+    fit_model1=[];
+    return
+end
+
 
 % <=========================================================================================>
 % <================================ Load short-term forecast results ==================================>
@@ -237,9 +257,8 @@ for i=tstart1:1:tend1 %rolling window analysis
         xlabel('r')
         ylabel('Frequency')
 
-        title(cad1)
-
         set(gca,'FontSize',GetAdjustedFontSize)
+        setParameterTitle('r',param_r(1,1:3)); % two lines, sized to the panel
         set(gcf,'color','white')
 
         subplot(2,4,2)
@@ -254,9 +273,8 @@ for i=tstart1:1:tend1 %rolling window analysis
         xlabel('p')
         %ylabel('Frequency')
 
-        title(cad2)
-
         set(gca,'FontSize',GetAdjustedFontSize)
+        setParameterTitle('p',param_p(1,1:3)); % two lines, sized to the panel
         set(gcf,'color','white')
 
         subplot(2,4,3)
@@ -271,9 +289,9 @@ for i=tstart1:1:tend1 %rolling window analysis
 
         xlabel('a')
         %ylabel('Frequency')
-        title(cad3)
 
         set(gca,'FontSize',GetAdjustedFontSize)
+        setParameterTitle('a',param_a(1,1:3)); % two lines, sized to the panel
         set(gcf,'color','white')
 
 
@@ -289,9 +307,8 @@ for i=tstart1:1:tend1 %rolling window analysis
         xlabel('K')
         %ylabel('Frequency')
 
-        title(cad4)
-
         set(gca,'FontSize',GetAdjustedFontSize)
+        setParameterTitle('K',param_K(1,1:3)); % two lines, sized to the panel
         set(gcf,'color','white')
 
 
@@ -327,13 +344,18 @@ for i=tstart1:1:tend1 %rolling window analysis
 
         meandoublingtime=[];
 
+        % Doubling times refer to the cumulative count of the series, so the cases
+        % reported before the window are added (see getDoublingTimeCurve.m). Without
+        % them the count restarts at every window.
+        priorCumulative1=sum(max(data(1:i-1,2),0),'omitnan');
+
         doublingtimess=zeros(30,M)+NaN;
 
         maxd=1;
 
         for j=1:M
 
-            [tds,C0data,curve,doublingtimes]=getDoublingTimeCurve(max(fit_model1(:,j),0),DT,0);
+            [tds,C0data,curve,doublingtimes]=getDoublingTimeCurve(max(fit_model1(:,j),0),DT,0,priorCumulative1);
 
             doublingtimess(1:length(doublingtimes),j)=doublingtimes;
 
@@ -359,7 +381,7 @@ for i=tstart1:1:tend1 %rolling window analysis
         seq_doublingtimes % [ith doubling, mean, 95%CI LB, 95%CI UB, prob. i_th doubling]
 
         % Mean doubling times
-        dmean=mean(meandoublingtime);
+        dmean=mean(meandoublingtime,'omitnan'); % trajectories without a doubling are left out
         dLB=quantile(meandoublingtime,0.025);
         dUB=quantile(meandoublingtime,0.975);
 

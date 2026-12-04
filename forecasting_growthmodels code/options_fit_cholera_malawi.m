@@ -1,7 +1,7 @@
 % <============================================================================>
 % < Author: Gerardo Chowell  ==================================================>
 % <============================================================================>
-function [cadfilename1,caddisease,datatype, dist1, numstartpoints,B,flag1,model_name1,fixI0,windowsize1,tstart1,tend1]=options_fit(cadfilename1,caddisease)
+function [cadfilename1,caddisease,datatype, dist1, numstartpoints,B,flag1,model_name1,fixI0,windowsize1,tstart1,tend1]=options_fit_cholera_malawi(cadfilename1,caddisease)
 
 % ==============================================================================
 % ========================== Declare Global Variables ==========================
